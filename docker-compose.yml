@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  # Nginx frontend
+  nginx:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "4545:80"
+    depends_on:
+      - backend
+    networks:
+      - ffmpeg-net
+    restart: unless-stopped
+
+  # Go backend service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "4546:8081"
+    volumes:
+      # Mount Docker socket to create FFmpeg containers
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Mount sessions directory for file storage
+      - ./sessions:/app/sessions
+    environment:
+      - SERVER_PORT=8081
+      - OLLAMA_URL=http://192.168.0.60:11434
+      - SESSION_TIMEOUT=30m
+      - MAX_FILE_SIZE=524288000
+      - FFMPEG_IMAGE=jrottenberg/ffmpeg:latest
+      - CONTAINER_CPUS=2
+      - CONTAINER_MEMORY=2g
+      - MAX_CONTAINERS=50
+      - CLEANUP_INTERVAL=5m
+      - FFMPEG_TIMEOUT=10m
+      - SESSIONS_DIR=/app/sessions
+      - HOST_SESSIONS_DIR=/home/me/docker/ffmpeg-bot/sessions
+    networks:
+      - ffmpeg-net
+    restart: unless-stopped
+
+networks:
+  ffmpeg-net:
+    driver: bridge
